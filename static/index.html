@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Medical Data Analyzer — HealthTech Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg:#070d19; --panel:#0e1628; --panel2:#121d33; --border:#1e2d4a;
+    --text:#e6edf7; --muted:#8fa3c0; --accent:#38bdf8; --accent2:#818cf8;
+    --critical:#f87171; --warning:#fbbf24; --notice:#60a5fa; --ok:#34d399;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
+  .layout { display:grid; grid-template-columns:240px 1fr; min-height:100vh; }
+  @media(max-width:900px){ .layout { grid-template-columns:1fr; } .sidebar { display:none; } }
+  .sidebar { background:linear-gradient(180deg,#0b1425,#070d19); border-right:1px solid var(--border); padding:24px 18px; }
+  .logo { font-weight:800; font-size:17px; letter-spacing:.02em; }
+  .logo span { color:var(--accent); }
+  .tag { margin-top:6px; font-size:11px; color:var(--muted); line-height:1.4; }
+  .nav { margin-top:28px; display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); }
+  .nav div { padding:9px 10px; border-radius:8px; }
+  .nav .active { background:#13213c; color:var(--text); border:1px solid var(--border); }
+  .content { padding:24px 28px; display:grid; gap:20px; }
+  header.top { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:22px; }
+  .sub { color:var(--muted); font-size:12px; margin-top:4px; }
+  .actions { display:flex; gap:10px; }
+  button, a.btn {
+    background:var(--accent); color:#04111f; border:0; padding:9px 14px; border-radius:8px;
+    font-weight:700; font-size:13px; cursor:pointer; text-decoration:none;
+  }
+  a.btn.secondary { background:#162542; color:var(--text); border:1px solid var(--border); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .kpi-label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.07em; }
+  .kpi-value { font-size:26px; font-weight:800; margin-top:6px; }
+  .kpi-sub { font-size:11px; color:var(--muted); margin-top:4px; }
+  .grid2 { display:grid; grid-template-columns:1.1fr 1fr; gap:18px; }
+  @media(max-width:1000px){ .grid2 { grid-template-columns:1fr; } }
+  .section-title { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:12px; }
+  .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media(max-width:800px){ .charts-grid { grid-template-columns:1fr; } }
+  canvas { width:100%; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { text-align:left; padding:8px 9px; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; }
+  .scroll { max-height:330px; overflow:auto; }
+  .badge { padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:800; }
+  .badge.Domain { background:rgba(248,113,113,.15); color:var(--critical); border:1px solid rgba(248,113,113,.35); }
+  .badge.Z-score { background:rgba(251,191,36,.15); color:var(--warning); border:1px solid rgba(251,191,36,.35); }
+  .badge.IQR { background:rgba(96,165,250,.15); color:var(--notice); border:1px solid rgba(96,165,250,.35); }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  input, select {
+    background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:8px 10px; border-radius:8px; font-size:12.5px;
+  }
+  input:focus, select:focus { outline:1px solid var(--accent); }
+  .missing-row { margin-bottom:10px; }
+  .bar-track { background:#162542; height:8px; border-radius:99px; overflow:hidden; margin-top:4px; }
+  .bar-fill { background:linear-gradient(90deg,var(--accent),var(--accent2)); height:100%; }
+  .corr-grid { display:grid; gap:4px; font-size:11px; }
+  .corr-cell { padding:7px 4px; text-align:center; border-radius:5px; font-weight:700; }
+  .footer-note { color:var(--muted); font-size:11px; border-top:1px solid var(--border); padding-top:12px; }
+  .sev-pill { font-size:11px; color:var(--muted); margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo">🩺 Med<span>Analyzer</span></div>
+    <div class="tag">HealthTech • Data Quality • Anomaly Detection</div>
+    <div class="nav">
+      <div class="active">Vue d’ensemble</div>
+      <div>Distributions cliniques</div>
+      <div>Corrélations</div>
+      <div>Anomalies</div>
+      <div>Valeurs manquantes</div>
+    </div>
+    <div class="tag" style="margin-top:24px">⚠️ Données 100 % synthétiques.<br/>Prototype de recherche — pas un dispositif médical.</div>
+  </aside>
+
+  <main class="content">
+    <header class="top">
+      <div>
+        <h1>Medical Data Analyzer</h1>
+        <div class="sub">Analyse exploratoire • détection d’anomalies IQR / Z-score / règles cliniques</div>
+      </div>
+      <div class="actions">
+        <a class="btn secondary" href="/api/export/anomalies">⬇ Export anomalies CSV</a>
+        <button id="regen">↻ Régénérer</button>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="card"><div class="kpi-label">Patients</div><div class="kpi-value" id="k-patients">–</div><div class="kpi-sub">jeu synthétique</div></div>
+      <div class="card"><div class="kpi-label">Valeurs manquantes</div><div class="kpi-value" id="k-missing">–</div><div class="kpi-sub">cellules vides</div></div>
+      <div class="card"><div class="kpi-label">Anomalies</div><div class="kpi-value" id="k-anomalies">–</div><div class="sev-pill" id="k-sev">–</div></div>
+      <div class="card"><div class="kpi-label">Statut pipeline</div><div class="kpi-value" style="font-size:18px;color:var(--ok)" id="k-status">OK</div><div class="kpi-sub">API FastAPI active</div></div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <div class="section-title">Distributions cliniques</div>
+        <div class="charts-grid">
+          <div><canvas id="dist-glucose" height="130"></canvas></div>
+          <div><canvas id="dist-bmi" height="130"></canvas></div>
+          <div><canvas id="dist-bp" height="130"></canvas></div>
+          <div><canvas id="dist-age" height="130"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">Corrélations (Pearson)</div>
+        <div id="corr-container" class="corr-grid"></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <div class="section-title">Statistiques descriptives</div>
+        <div class="scroll">
+          <table id="stats-table">
+            <thead><tr><th>Variable</th><th>Mean</th><th>Std</th><th>Min</th><th>Max</th><th>Missing %</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">Valeurs manquantes</div>
+        <div id="missing-container"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">Anomalies détectées</div>
+      <div class="filters">
+        <input id="f-search" placeholder="Rechercher patient (ex: P0004)" />
+        <select id="f-method">
+          <option value="">Toutes les méthodes</option>
+          <option value="Domain">Domain (critique)</option>
+          <option value="Z-score">Z-score (alerte)</option>
+          <option value="IQR">IQR (à vérifier)</option>
+        </select>
+        <select id="f-column"><option value="">Toutes les colonnes</option></select>
+        <span id="f-count" class="sev-pill" style="margin-left:auto"></span>
+      </div>
+      <div class="scroll">
+        <table id="anomalies-table">
+          <thead><tr><th>Patient</th><th>Colonne</th><th>Méthode</th><th>Raison</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      Pipeline : génération synthétique → statistiques → détection IQR/Z-score/règles métier → API FastAPI → dashboard.
+      Export CSV et régénération disponibles. Aucune donnée patient réelle.
+    </div>
+  </main>
+</div>
+
+<script>
+let charts = {};
+let allAnomalies = [];
+
+function corrColor(v) {
+  const abs = Math.abs(v);
+  const alpha = Math.min(1, Math.max(0.08, abs));
+  if (v >= 0) return `rgba(52, 211, 153, ${alpha})`;
+  return `rgba(248, 113, 113, ${alpha})`;
+}
+
+async function load() {
+  const [summaryRes, anomaliesRes] = await Promise.all([
+    fetch('/api/summary'),
+    fetch('/api/anomalies')
+  ]);
+  const summary = await summaryRes.json();
+  allAnomalies = await anomaliesRes.json();
+
+  document.getElementById('k-patients').textContent = summary.patients;
+  document.getElementById('k-missing').textContent = summary.missing_total;
+  document.getElementById('k-anomalies').textContent = summary.anomalies_total;
+  const s = summary.severity || {};
+  document.getElementById('k-sev').textContent = `🔴 ${s.Critical||0} critiques · 🟠 ${s.Warning||0} alertes · 🔵 ${s.Notice||0} à vérifier`;
+
+  // Stats table
+  const statsBody = document.querySelector('#stats-table tbody');
+  statsBody.innerHTML = summary.stats.map(r => `
+    <tr>
+      <td><strong>${r.variable}</strong></td>
+      <td>${r.mean ?? ''}</td>
+      <td>${r.std ?? ''}</td>
+      <td>${r.min ?? ''}</td>
+      <td>${r.max ?? ''}</td>
+      <td>${r.missing_pct ?? ''}%</td>
+    </tr>
+  `).join('');
+
+  // Missing values bars
+  const mContainer = document.getElementById('missing-container');
+  if (!summary.missing || summary.missing.length === 0) {
+    mContainer.innerHTML = '<div class="sev-pill">Aucune valeur manquante.</div>';
+  } else {
+    mContainer.innerHTML = summary.missing.map(m => `
+      <div class="missing-row">
+        <div style="display:flex;justify-content:space-between;font-size:12px">
+          <span>${m.variable}</span>
+          <span style="color:var(--muted)">${m.missing_count} (${m.missing_pct}%)</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, m.missing_pct * 10)}%"></div></div>
+      </div>
+    `).join('');
+  }
+
+  // Distributions
+  const distMap = {
+    'dist-glucose': ['glucose_mg_dl', 'Glycémie (mg/dL)', '#38bdf8'],
+    'dist-bmi': ['bmi', 'IMC (kg/m²)', '#818cf8'],
+    'dist-bp': ['bp_systolic_mmhg', 'Tension systolique (mmHg)', '#34d399'],
+    'dist-age': ['age', 'Âge', '#fbbf24'],
+  };
+  Object.entries(distMap).forEach(([canvasId, [key, label, color]]) => {
+    const d = summary.distributions?.[key];
+    const ctx = document.getElementById(canvasId);
+    if (!d || !d.counts || d.counts.length === 0) return;
+    if (charts[canvasId]) charts[canvasId].destroy();
+    const labels = d.edges.slice(0, -1).map((e, i) => `${e}–${d.edges[i+1]}`);
+    charts[canvasId] = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{ label, data: d.counts, backgroundColor: color, borderRadius: 4 }]
+      },
+      options: {
+        plugins: { legend: { display: false }, title: { display: true, text: label, color: '#8fa3c0', font: { size: 11 } } },
+        scales: {
+          x: { ticks: { color: '#8fa3c0', font: { size: 9 } }, grid: { display: false } },
+          y: { ticks: { color: '#8fa3c0', font: { size: 9 } }, grid: { color: '#1e2d4a' } }
+        }
+      }
+    });
+  });
+
+  // Correlations
+  const corrBox = document.getElementById('corr-container');
+  const c = summary.correlations;
+  if (c && c.labels && c.labels.length) {
+    const n = c.labels.length;
+    corrBox.style.gridTemplateColumns = `110px repeat(${n}, 1fr)`;
+    let html = `<div></div>` + c.labels.map(l => `<div style="color:var(--muted);font-size:10px;text-align:center">${l}</div>`).join('');
+    c.labels.forEach((rowLabel, i) => {
+      html += `<div style="color:var(--muted);font-size:10px">${rowLabel}</div>`;
+      c.matrix[i].forEach((val, j) => {
+        html += `<div class="corr-cell" style="background:${corrColor(val)}">${val.toFixed(2)}</div>`;
+      });
+    });
+    corrBox.innerHTML = html;
+  }
+
+  // Column filter options
+  const colSelect = document.getElementById('f-column');
+  const cols = [...new Set(allAnomalies.map(a => a._column))];
+  colSelect.innerHTML = '<option value="">Toutes les colonnes</option>' + cols.map(c => `<option value="${c}">${c}</option>`).join('');
+
+  renderAnomalies();
+}
+
+function renderAnomalies() {
+  const q = document.getElementById('f-search').value.trim().toLowerCase();
+  const method = document.getElementById('f-method').value;
+  const column = document.getElementById('f-column').value;
+
+  const filtered = allAnomalies.filter(a => {
+    if (q && !(a.patient_id || '').toLowerCase().includes(q)) return false;
+    if (method && a._method !== method) return false;
+    if (column && a._column !== column) return false;
+    return true;
+  });
+
+  document.getElementById('f-count').textContent = `${filtered.length} anomalie(s) affichée(s)`;
+  document.querySelector('#anomalies-table tbody').innerHTML = filtered.map(a => `
+    <tr>
+      <td><strong>${a.patient_id}</strong></td>
+      <td>${a._column}</td>
+      <td><span class="badge ${a._method}">${a._method}</span></td>
+      <td>${a._reason}</td>
+    </tr>
+  `).join('');
+}
+
+['f-search','f-method','f-column'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderAnomalies);
+});
+
+document.getElementById('regen').addEventListener('click', async (e) => {
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = 'Génération...';
+  try {
+    await fetch('/api/regenerate', { method: 'POST' });
+    await load();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '↻ Régénérer';
+  }
+});
+
+load();
+</script>
+</body>
+</html>
