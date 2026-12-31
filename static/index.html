@@ -12,16 +12,17 @@
     --critical:#f87171; --warning:#fbbf24; --notice:#60a5fa; --ok:#34d399;
   }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
+  body { margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); scroll-behavior:smooth; }
   .layout { display:grid; grid-template-columns:240px 1fr; min-height:100vh; }
   @media(max-width:900px){ .layout { grid-template-columns:1fr; } .sidebar { display:none; } }
-  .sidebar { background:linear-gradient(180deg,#0b1425,#070d19); border-right:1px solid var(--border); padding:24px 18px; }
+  .sidebar { position:sticky; top:0; height:100vh; overflow-y:auto; background:linear-gradient(180deg,#0b1425,#070d19); border-right:1px solid var(--border); padding:24px 18px; }
   .logo { font-weight:800; font-size:17px; letter-spacing:.02em; }
   .logo span { color:var(--accent); }
   .tag { margin-top:6px; font-size:11px; color:var(--muted); line-height:1.4; }
   .nav { margin-top:28px; display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); }
-  .nav div { padding:9px 10px; border-radius:8px; }
-  .nav .active { background:#13213c; color:var(--text); border:1px solid var(--border); }
+  .nav div { padding:9px 10px; border-radius:8px; cursor:pointer; transition:background .15s, color .15s; border:1px solid transparent; }
+  .nav div:hover { background:#101c33; color:var(--text); }
+  .nav .active { background:#13213c; color:var(--text); border:1px solid var(--border); font-weight:600; }
   .content { padding:24px 28px; display:grid; gap:20px; }
   header.top { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
   h1 { margin:0; font-size:22px; }
@@ -34,7 +35,7 @@
   a.btn.secondary { background:#162542; color:var(--text); border:1px solid var(--border); }
   button:disabled { opacity:.5; cursor:not-allowed; }
   .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:14px; }
-  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; scroll-margin-top:20px; }
   .kpi-label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.07em; }
   .kpi-value { font-size:26px; font-weight:800; margin-top:6px; }
   .kpi-sub { font-size:11px; color:var(--muted); margin-top:4px; }
@@ -71,22 +72,23 @@
 <div class="layout">
   <aside class="sidebar">
     <div class="logo">🩺 Med<span>Analyzer</span></div>
-    <div class="tag">HealthTech • Data Quality • Anomaly Detection</div>
+    <div class="tag">HealthTech • Data Quality • Anomaly Detection • AI Triage</div>
     <div class="nav">
-      <div class="active">Vue d’ensemble</div>
-      <div>Distributions cliniques</div>
-      <div>Corrélations</div>
-      <div>Anomalies</div>
-      <div>Valeurs manquantes</div>
+      <div class="active" onclick="goTo('top', this)">Vue d’ensemble</div>
+      <div onclick="goTo('sec-distributions', this)">Distributions cliniques</div>
+      <div onclick="goTo('sec-correlations', this)">Corrélations</div>
+      <div onclick="goTo('sec-ai-triage', this)">AI Triage</div>
+      <div onclick="goTo('sec-anomalies', this)">Anomalies</div>
+      <div onclick="goTo('sec-missing', this)">Valeurs manquantes</div>
     </div>
     <div class="tag" style="margin-top:24px">⚠️ Données 100 % synthétiques.<br/>Prototype de recherche — pas un dispositif médical.</div>
   </aside>
 
   <main class="content">
-    <header class="top">
+    <header class="top" id="top">
       <div>
         <h1>Medical Data Analyzer</h1>
-        <div class="sub">Analyse exploratoire • détection d’anomalies IQR / Z-score / règles cliniques</div>
+        <div class="sub">Analyse exploratoire • détection d’anomalies IQR / Z-score / règles cliniques • AI Triage Isolation Forest</div>
       </div>
       <div class="actions">
         <a class="btn secondary" href="/api/export/anomalies">⬇ Export anomalies CSV</a>
@@ -102,7 +104,7 @@
     </section>
 
     <section class="grid2">
-      <div class="card">
+      <div class="card" id="sec-distributions">
         <div class="section-title">Distributions cliniques</div>
         <div class="charts-grid">
           <div><canvas id="dist-glucose" height="130"></canvas></div>
@@ -112,13 +114,26 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sec-correlations">
         <div class="section-title">Corrélations (Pearson)</div>
         <div id="corr-container" class="corr-grid"></div>
       </div>
     </section>
 
-    <section class="grid2">
+    <section class="card" id="sec-ai-triage">
+      <div class="section-title">🤖 AI Triage — Isolation Forest + Feature Engineering</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:10px;">
+        <input id="ai-age" type="number" placeholder="Age" value="45" />
+        <input id="ai-glucose" type="number" placeholder="Glucose mg/dL" value="110" />
+        <input id="ai-sys" type="number" placeholder="Systolic BP" value="120" />
+        <input id="ai-dia" type="number" placeholder="Diastolic BP" value="80" />
+        <input id="ai-bmi" type="number" placeholder="BMI" value="24" />
+        <button id="ai-score-btn" style="background:var(--accent2);color:#fff;">Score Patient</button>
+      </div>
+      <div id="ai-result" class="sev-pill">Entrez un patient et cliquez sur Score Patient.</div>
+    </section>
+
+    <section class="grid2" id="sec-missing">
       <div class="card">
         <div class="section-title">Statistiques descriptives</div>
         <div class="scroll">
@@ -135,7 +150,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" id="sec-anomalies">
       <div class="section-title">Anomalies détectées</div>
       <div class="filters">
         <input id="f-search" placeholder="Rechercher patient (ex: P0004)" />
@@ -157,7 +172,7 @@
     </section>
 
     <div class="footer-note">
-      Pipeline : génération synthétique → statistiques → détection IQR/Z-score/règles métier → API FastAPI → dashboard.
+      Pipeline : génération synthétique → statistiques → détection IQR/Z-score/règles métier → feature engineering → IsolationForest → API FastAPI → dashboard.
       Export CSV et régénération disponibles. Aucune donnée patient réelle.
     </div>
   </main>
@@ -166,6 +181,17 @@
 <script>
 let charts = {};
 let allAnomalies = [];
+
+function goTo(id, el) {
+  document.querySelectorAll('.nav div').forEach(d => d.classList.remove('active'));
+  if (el) el.classList.add('active');
+  if (id === 'top') {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    const target = document.getElementById(id);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
 
 function corrColor(v) {
   const abs = Math.abs(v);
@@ -188,7 +214,6 @@ async function load() {
   const s = summary.severity || {};
   document.getElementById('k-sev').textContent = `🔴 ${s.Critical||0} critiques · 🟠 ${s.Warning||0} alertes · 🔵 ${s.Notice||0} à vérifier`;
 
-  // Stats table
   const statsBody = document.querySelector('#stats-table tbody');
   statsBody.innerHTML = summary.stats.map(r => `
     <tr>
@@ -201,7 +226,6 @@ async function load() {
     </tr>
   `).join('');
 
-  // Missing values bars
   const mContainer = document.getElementById('missing-container');
   if (!summary.missing || summary.missing.length === 0) {
     mContainer.innerHTML = '<div class="sev-pill">Aucune valeur manquante.</div>';
@@ -217,7 +241,6 @@ async function load() {
     `).join('');
   }
 
-  // Distributions
   const distMap = {
     'dist-glucose': ['glucose_mg_dl', 'Glycémie (mg/dL)', '#38bdf8'],
     'dist-bmi': ['bmi', 'IMC (kg/m²)', '#818cf8'],
@@ -246,7 +269,6 @@ async function load() {
     });
   });
 
-  // Correlations
   const corrBox = document.getElementById('corr-container');
   const c = summary.correlations;
   if (c && c.labels && c.labels.length) {
@@ -262,10 +284,9 @@ async function load() {
     corrBox.innerHTML = html;
   }
 
-  // Column filter options
   const colSelect = document.getElementById('f-column');
   const cols = [...new Set(allAnomalies.map(a => a._column))];
-  colSelect.innerHTML = '<option value="">Toutes les colonnes</option>' + cols.map(c => `<option value="${c}">${c}</option>`).join('');
+  colSelect.innerHTML = '<option value="">Toutes les colonnes</option>' + cols.map(col => `<option value="${col}">${col}</option>`).join('');
 
   renderAnomalies();
 }
@@ -307,6 +328,44 @@ document.getElementById('regen').addEventListener('click', async (e) => {
   } finally {
     btn.disabled = false;
     btn.textContent = '↻ Régénérer';
+  }
+});
+
+document.getElementById('ai-score-btn').addEventListener('click', async () => {
+  const payload = {
+    age: Number(document.getElementById('ai-age').value),
+    glucose_mg_dl: Number(document.getElementById('ai-glucose').value),
+    bp_systolic_mmhg: Number(document.getElementById('ai-sys').value),
+    bp_diastolic_mmhg: Number(document.getElementById('ai-dia').value),
+    bmi: Number(document.getElementById('ai-bmi').value),
+  };
+
+  try {
+    const res = await fetch('/api/ml/score', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('API ML non disponible');
+    const data = await res.json();
+
+    const status = data.is_anomaly
+      ? `<span style="color:var(--critical);font-weight:800;">ANOMALY</span>`
+      : `<span style="color:var(--ok);font-weight:800;">NORMAL</span>`;
+
+    const devs = (data.top_deviations || []).map(d =>
+      `<li><strong>${d.feature}</strong> = ${d.value} (median ${d.train_median}, déviation ${d.deviation_pct}%)</li>`
+    ).join('');
+
+    document.getElementById('ai-result').innerHTML = `
+      <div style="margin-top:8px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel2)">
+        <div style="font-size:15px;margin-bottom:6px;">${status} — Score IA : <strong>${data.anomaly_score}/100</strong></div>
+        <div style="font-size:12px;color:var(--muted)">Pulse pressure: ${data.engineered_features.pulse_pressure} · MAP: ${data.engineered_features.map_mmhg} · Glucose/BMI: ${data.engineered_features.glycemia_bmi_ratio}</div>
+        <div style="font-size:12px;margin-top:8px;"><strong>Top déviations :</strong><ul>${devs}</ul></div>
+      </div>
+    `;
+  } catch (err) {
+    document.getElementById('ai-result').innerHTML = `<span style="color:var(--warning)">⚠️ ${err.message} — vérifie que src/api.py + src/ml_detector.py sont à jour et que uvicorn a été relancé.</span>`;
   }
 });
 
