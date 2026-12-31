@@ -118,9 +118,7 @@ The web dashboard provides:
 
 ## 🖥️ Dashboard Preview
 
-<p align="center">
-  <img src="docs/dashboard.png" alt="Medical Data Analyzer Dashboard" width="100%">
-</p>
+<img width="1883" height="934" alt="dashboard-medical-analyzer" src="https://github.com/user-attachments/assets/e41da5b0-64bc-4d75-8f24-895c7ceb2e93" />
 
 ---
 
